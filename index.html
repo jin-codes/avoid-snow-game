@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>눈 피하기 — Snow Dodge</title>
+  <style>
+    body {
+      background: #1a1a2e;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+    h1 {
+      color: #e0e0e0;
+      font-size: 2rem;
+      margin-bottom: 0.2rem;
+      letter-spacing: 2px;
+    }
+    #score {
+      color: #ff8c46;
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+      font-weight: bold;
+    }
+    canvas {
+      display: block;
+      margin: 0 auto;
+      border: 3px solid #ffffff66;
+      border-radius: 12px;
+      box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);
+      background: #123;
+      cursor: default;
+    }
+    #restartBtn {
+      display: inline-block;
+      padding: 0.6rem 1.5rem;
+      font-size: 1.2rem;
+      background: #ffffff20;
+      color: #fff;
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: 0.2s;
+      margin-top: 1rem;
+    }
+    #restartBtn:hover { background: #ff8c4650; }
+    #restartBtn:active { transform: scale(0.95); }
+    @media (max-width: 500px) {
+      h1 { font-size: 1.4rem; }
+      #score { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <h1>☃️ 눈 피하기</h1>
+  <div id="score">생존 중… · 0</div>
+  <canvas id="gameCanvas" width="500" height="600" style="max-width:100%"></canvas>
+  <button id="restartBtn">다시 시작</button>
+
+  <script>
+    (function(){
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const restartBtn = document.getElementById('restartBtn');
+
+      let gameOver = false;
+      let score = 0;
+      let highScore = 0;
+
+      const keys = { left: false, right: false, up: false, down: false };
+
+      const player = {
+        x: 200,
+        y: 520,
+        size: 30,
+        speed: 6,
+        color: '#4a90d9'
+      };
+
+      const snowflakes = [];
+      const SNOW_COUNT = 25;
+
+      class Snowflake {
+        constructor() {
+          this.reset();
+        }
+        reset() {
+          this.x = Math.random() * (canvas.width - 20) + 10;
+          this.y = -20 + Math.random() * 100;
+          this.size = 6 + Math.random() * 12;
+          this.speed = 2 + Math.random() * 3;
+          this.glow = 0.3 + Math.random() * 0.7;
+        }
+        update() {
+          this.y += this.speed;
+        }
+        draw() {
+          const r = this.size;
+          const cx = this.x;
+          const cy = this.y;
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          grad.addColor('rgba(255,255,255,0)');
+          grad.addColor('rgba(255,255,255,1)');
+          grad.addColor('rgba(255,255,255,0.6)');
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+        isOffScreen() {
+          return this.y > canvas.height + 30;
+        }
+      }
+
+      function init() {
+        player.x = 200;
+        player.y = 520;
+        gameOver = false;
+        score = 0;
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          snowflakes[i] = new Snowflake();
+        }
+      }
+
+      function resetAll() {
+        init();
+      }
+
+      function update() {
+        if (gameOver) return;
+
+        if (keys.left && player.x > 0) player.x -= player.speed;
+        if (keys.right && player.x < canvas.width - player.size) player.x += player.speed;
+        if (keys.up && player.y > 0) player.y -= player.speed;
+        if (keys.down && player.y < canvas.height - player.size) player.y += player.speed;
+
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          snowflakes[i].update();
+
+          if (snowflakes[i].isOffScreen()) {
+            snowflakes[i].reset();
+            score++;
+          }
+
+          const dx = snowflakes[i].x - (player.x + player.size / 2);
+          const dy = snowflakes[i].y - (player.y + player.size / 2);
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const minDist = snowflakes[i].size + player.size / 2;
+
+          if (dist < minDist && !gameOver) {
+            gameOver = true;
+            scoreEl.textContent = '💥 충돌! · ' + score;
+            for (let j = 0; j < SNOW_COUNT; j++) {
+              snowflakes[j].glow = 0;
+              snowflakes[j].speed = 0;
+            }
+            if (score > highScore) highScore = score;
+          }
+        }
+
+        scoreEl.textContent = '생존 중… · ' + score;
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        bgGrad.addColor('#e8f0fe');
+        bgGrad.addColor('#1a3a5c');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#2c5f4b';
+        ctx.fillRect(0, canvas.height - 120, canvas.width, 120);
+
+        ctx.fillStyle = '#e0e8f0';
+        ctx.beginPath();
+        ctx.moveTo(0, canvas.height - 80);
+        ctx.lineTo(canvas.width, canvas.height - 80);
+        ctx.lineTo(canvas.width, canvas.height);
+        ctx.lineTo(0, canvas.height);
+        ctx.fill();
+
+        for (let i = 0; i < SNOW_COUNT; i++) snowflakes[i].draw();
+
+        const p = player;
+        ctx.shadowColor = '#ffffff30';
+        ctx.shadowBlur = 15;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(p.x + p.size/2, p.y + p.size/2, p.size, p.size*0.6, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#1a1a2e';
+        ctx.beginPath();
+        ctx.arc(p.x + 10, p.y + 8, 4, 0, Math.PI*2);
+        ctx.arc(p.x + 20, p.y + 8, 4, 0, Math.PI*2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(p.x + 12, p.y + 14, 1.5, 0, Math.PI);
+        ctx.arc(p.x + 20, p.y + 14, 1.5, 0, Math.PI);
+        ctx.fill();
+
+        if (gameOver) {
+          ctx.font = 'bold 28px sans-serif';
+          ctx.shadowBlur = 30;
+          ctx.fillStyle = '#f00c';
+          ctx.fillText('☃️ 눈 더미에 묻혔어요…', 80, canvas.height/2);
+          ctx.fillStyle = '#fff';
+          ctx.fillText('☃️ 눈 더미에 묻혔어요…', 80, canvas.height/2);
+          ctx.shadowBlur = 0;
+          ctx.font = '18px sans-serif';
+          ctx.fillStyle = '#ff8c46';
+          ctx.fillText('다시 시작 버튼을 눌러 주세요.', 120, canvas.height/2 + 40);
+        }
+      }
+
+      function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+      }
+
+      document.addEventListener('keydown', (e) => {
+        switch (e.key) {
+          case 'ArrowLeft': case 'Left': case 'a': case 'KeyA': keys.left = true; break;
+          case 'ArrowRight': case 'Right': case 'd': case 'KeyD': keys.right = true; break;
+          case 'ArrowUp': case 'Up': case 'w': case 'KeyW': keys.up = true; break;
+          case 'ArrowDown': case 'Down': case 's': case 'KeyS': keys.down = true; break;
+        }
+      });
+      document.addEventListener('keyup', (e) => {
+        switch (e.key) {
+          case 'ArrowLeft': case 'Left': case 'a': case 'KeyA': keys.left = false; break;
+          case 'ArrowRight': case 'Right': case 'd': case 'KeyD': keys.right = false; break;
+          case 'ArrowUp': case 'Up': case 'w': case 'KeyW': keys.up = false; break;
+          case 'ArrowDown': case 'Down': case 's': case 'KeyS': keys.down = false; break;
+        }
+      });
+
+      restartBtn.addEventListener('click', () => {
+        resetAll();
+      });
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+      }, { passive: false });
+      canvas.addEventListener('touchmove', (e) => {
+        if (gameOver) return;
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches[0];
+        const x = touch.clientX - rect.left;
+        const y = touch.clientY - rect.top;
+        if (x < player.x + player.size/2) { keys.left = true; keys.right = false; }
+        else if (x > player.x + player.size/2) { keys.right = true; keys.left = false; }
+        if (y < player.y + player.size/2) { keys.up = true; keys.down = false; }
+        else if (y > player.y + player.size/2) { keys.down = true; keys.up = false; }
+      }, { passive: false });
+      canvas.addEventListener('touchend', () => {
+        keys.left = false; keys.right = false; keys.up = false; keys.down = false;
+      }, { passive: false });
+
+      for (let i = 0; i < SNOW_COUNT; i++) snowflakes.push(new Snowflake());
+      init();
+      gameLoop();
+    })();
+  </script>
+</body>
+</endscript>
+</html>
